@@ -180,7 +180,7 @@ namespace LD.Numeric.IdleNumber
                 throw new ArgumentNullException(nameof(value));
             }
 
-            if (value.IndexOf('e') != -1 || value.IndexOf('E') != -1)
+            if (ContainsExponentMarker(value))
             {
                 var info = BigValueInfo.ExponentFormatToBigValueInfo(value);
                 return Normalize(info.Mantissa, info.Exponent);
@@ -252,6 +252,15 @@ namespace LD.Numeric.IdleNumber
             }
 
             var (adjustedMantissa, displayExponent) = AdjustedMantissaForDisplay();
+            return CreateString(decimalCount, adjustedMantissa, displayExponent);
+        }
+
+        private static string CreateString(
+            int decimalCount,
+            double adjustedMantissa,
+            long displayExponent
+        )
+        {
             if (displayExponent < 3)
             {
                 return adjustedMantissa.OptimizeToString(decimalCount);
@@ -270,7 +279,13 @@ namespace LD.Numeric.IdleNumber
 
         public override string ToString()
         {
-            var (adjustedMantissa, _) = AdjustedMantissaForDisplay();
+            // 1 미만 값은 알파벳 단위/소수 자리 규칙을 적용하지 않고 double 그대로 표시한다.
+            if (exponent < 0)
+            {
+                return ToDouble().ToString(CultureInfo.InvariantCulture);
+            }
+
+            var (adjustedMantissa, displayExponent) = AdjustedMantissaForDisplay();
             var digits = NumberUtility.GetDigits(adjustedMantissa);
             int decimalCount = 0;
             switch (digits)
@@ -292,7 +307,7 @@ namespace LD.Numeric.IdleNumber
             }
             if (exponent <= 2 && mantissa > -10 && mantissa < 10)
                 decimalCount = 0;
-            return CreateString(decimalCount);
+            return CreateString(decimalCount, adjustedMantissa, displayExponent);
         }
 
         public static BigDouble Abs(BigDouble value)
@@ -1049,6 +1064,20 @@ namespace LD.Numeric.IdleNumber
         private static bool IsFinite(double value)
         {
             return !double.IsNaN(value) && !double.IsInfinity(value);
+        }
+
+        private static bool ContainsExponentMarker(string value)
+        {
+            for (int i = 0; i < value.Length; i++)
+            {
+                var c = value[i];
+                if (c == 'e' || c == 'E')
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
